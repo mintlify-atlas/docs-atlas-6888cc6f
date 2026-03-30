@@ -1,0 +1,253 @@
+---
+title: "Prompt workflow"
+description: "Understand the full prompt-based sync cycle and when to use each workflow."
+---
+
+The `pdd sync` command automates the complete development cycle for a single module. Understanding what each step does — and when to run steps manually — gives you precise control over generation quality.
+
+## The 8-step sync cycle
+
+When you run `pdd sync <basename>`, PDD executes these steps in order, skipping steps whose outputs are already up to date:
+
+<Steps>
+  <Step title="auto-deps">
+    Scans example and documentation files to find relevant dependencies. Inserts `<include>` directives into the prompt and removes redundant inline content that duplicates what the included files already provide.
+  </Step>
+  <Step title="generate">
+    Creates or updates the code module from the prompt. Uses git-based change detection to decide between incremental patching and full regeneration.
+  </Step>
+  <Step title="example">
+    Generates a compact usage example for the module. This example acts as a lightweight interface reference for other prompts and as the runnable program for crash and verify.
+  </Step>
+  <Step title="crash">
+    Runs the example program. If it crashes, iteratively fixes runtime errors in the code and example until the program executes without errors.
+  </Step>
+  <Step title="verify">
+    Runs the example program and uses an LLM to judge whether the output matches the prompt's intent. Iteratively fixes the code if the output diverges.
+  </Step>
+  <Step title="test">
+    Generates comprehensive unit tests if they don't exist yet, or augments existing ones when coverage is below target. Tests accumulate over time — they are never overwritten.
+  </Step>
+  <Step title="fix">
+    Runs the test suite. Iteratively fixes failing tests through multiple attempts, with an agentic fallback for particularly difficult bugs.
+  </Step>
+  <Step title="update">
+    Back-propagates any learnings from the fix process into the prompt file, keeping the prompt as the source of truth.
+  </Step>
+</Steps>
+
+### Running a full sync
+
+```bash
+# Recommended: force flag allows file overwrites without prompts
+pdd --force sync factorial_calculator
+
+# With custom budget and coverage target
+pdd --force sync --budget 15.0 --target-coverage 95.0 data_processor
+
+# Skip verify (faster for iteration)
+pdd --force sync --skip-verify --budget 5.0 web_scraper
+```
+
+PDD shows a real-time progress animation with color-coded file status and running cost totals.
+
+### Inspect state without running
+
+Use `--dry-run` to see what sync would do right now, without acquiring locks or executing operations:
+
+```bash
+pdd sync --dry-run factorial_calculator
+
+# Include LLM reasoning for complex scenarios
+pdd --verbose sync --dry-run factorial_calculator
+```
+
+The dry-run output shows current file state, fingerprint comparisons, operation recommendations with confidence levels, and estimated costs.
+
+---
+
+## Running steps manually
+
+Every step in the sync cycle is also a standalone command. Run individual steps when you need surgical control:
+
+<CodeGroup>
+
+```bash auto-deps
+pdd auto-deps my_module_python.prompt "context/"
+```
+
+```bash generate
+pdd generate --output src/my_module.py my_module_python.prompt
+```
+
+```bash example
+pdd example --output examples/my_module_example.py my_module_python.prompt src/my_module.py
+```
+
+```bash crash
+pdd crash my_module_python.prompt src/my_module.py examples/my_module_example.py crash_errors.log
+```
+
+```bash verify
+pdd verify my_module_python.prompt src/my_module.py examples/my_module_example.py
+```
+
+```bash test
+pdd test --output tests/test_my_module.py my_module_python.prompt src/my_module.py
+```
+
+```bash fix
+pdd fix --manual --loop my_module_python.prompt src/my_module.py tests/test_my_module.py errors.log
+```
+
+```bash update
+pdd update --git my_module_python.prompt src/my_module.py
+```
+
+</CodeGroup>
+
+---
+
+## Workflow selection by development phase
+
+Choose the right workflow based on what you're trying to accomplish:
+
+<CardGroup cols={2}>
+  <Card title="Creation" icon="sparkles">
+    **Initial Development workflow**
+
+    Start from a new prompt and run `pdd sync` to generate all artifacts. Sync detects that no outputs exist and runs every step.
+
+    ```bash
+    pdd --force sync new_module
+    ```
+  </Card>
+  <Card title="Maintenance" icon="arrows-rotate">
+    **Code-to-Prompt Update (`pdd update`)**
+
+    When code changes outside of PDD (e.g., a manual edit), sync the prompt back to match. Run repository-wide or on a single file.
+
+    ```bash
+    pdd update --git my_module_python.prompt src/my_module.py
+    # or repository-wide:
+    pdd update
+    ```
+  </Card>
+  <Card title="Problem-solving" icon="bug">
+    **Debug workflows**
+
+    | Issue type | Command |
+    |------------|---------|
+    | Runtime crash | `pdd crash` |
+    | Test failures | `pdd fix` |
+    | Wrong behavior | `pdd verify` |
+    | Locate bug in prompt | `pdd trace` |
+  </Card>
+  <Card title="Restructuring" icon="scissors">
+    **Refactoring workflow (`pdd split`)**
+
+    When a prompt grows too large, split it into a parent and sub-module with an explicit interface.
+
+    ```bash
+    pdd split data_pipeline_python.prompt src/data_pipeline.py examples/pipeline_example.py
+    ```
+  </Card>
+</CardGroup>
+
+<CardGroup cols={1}>
+  <Card title="System design" icon="diagram-project">
+    **Multi-Prompt Architecture**
+
+    Generate architecture, `.pddrc`, and prompt files for an entire project from a GitHub PRD issue:
+
+    ```bash
+    pdd generate https://github.com/myorg/myrepo/issues/42
+    # Produces: architecture.json, architecture_diagram.html, .pddrc, prompts/*.prompt
+    ```
+
+    Then sync each module:
+
+    ```bash
+    pdd sync my_module
+    ```
+  </Card>
+</CardGroup>
+
+---
+
+## Full example: syncing `basename` through the cycle
+
+This walkthrough follows a module called `basename` (a Python file path utility) from prompt to passing tests.
+
+<Steps>
+  <Step title="Write the prompt">
+    Create `prompts/basename_python.prompt` with role, requirements, and dependencies.
+  </Step>
+  <Step title="Run auto-deps">
+    ```bash
+    pdd auto-deps prompts/basename_python.prompt "context/"
+    ```
+    PDD scans `context/` for relevant examples and inserts `<include>` directives.
+  </Step>
+  <Step title="Generate code">
+    ```bash
+    pdd generate --output src/basename.py prompts/basename_python.prompt
+    ```
+    Creates `src/basename.py`.
+  </Step>
+  <Step title="Generate example">
+    ```bash
+    pdd example --output examples/basename_example.py prompts/basename_python.prompt src/basename.py
+    ```
+    Creates a minimal runnable usage example.
+  </Step>
+  <Step title="Fix crashes">
+    ```bash
+    pdd crash prompts/basename_python.prompt src/basename.py examples/basename_example.py crash_errors.log
+    ```
+    If `basename_example.py` crashes, PDD fixes `basename.py` and the example until it runs.
+  </Step>
+  <Step title="Verify behavior">
+    ```bash
+    pdd verify prompts/basename_python.prompt src/basename.py examples/basename_example.py
+    ```
+    Runs the example and judges the output against the prompt's intent.
+  </Step>
+  <Step title="Generate and fix tests">
+    ```bash
+    pdd test --output tests/test_basename.py prompts/basename_python.prompt src/basename.py
+    pdd fix --manual --loop prompts/basename_python.prompt src/basename.py tests/test_basename.py errors.log
+    ```
+  </Step>
+  <Step title="Back-propagate learnings">
+    ```bash
+    pdd update --git prompts/basename_python.prompt src/basename.py
+    ```
+    Updates the prompt with any requirements clarified during fixing.
+  </Step>
+  <Step title="Or run everything at once">
+    ```bash
+    pdd --force sync basename
+    ```
+    Sync detects what's missing or outdated and runs only the necessary steps.
+  </Step>
+</Steps>
+
+---
+
+## Agentic multi-module sync
+
+Pass a GitHub issue URL instead of a basename to sync all modules affected by that issue in parallel:
+
+```bash
+pdd sync https://github.com/myorg/myrepo/issues/100
+
+# With extra timeout for large modules
+pdd sync --timeout-adder 60 https://github.com/myorg/myrepo/issues/100
+```
+
+PDD identifies affected modules, validates `architecture.json` dependencies, and dispatches up to 4 concurrent sync workers. Progress is posted as a live GitHub issue comment.
+
+<Note>
+State is stored in a hidden GitHub comment for cross-machine resume. Use `--no-github-state` to disable cloud state persistence.
+</Note>

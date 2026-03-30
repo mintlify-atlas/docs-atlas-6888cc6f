@@ -1,97 +1,54 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "PDD — Prompt-Driven Development"
+description: "A CLI toolkit where prompts are the source of truth. Generate, test, and maintain code automatically from natural-language prompt files."
 ---
 
-## Setting up
+PDD (Prompt-Driven Development) inverts the traditional development model: instead of writing code directly, you write **prompt files** that describe what you want, then let AI generate and maintain the code for you. Prompts are versioned, composable, and regenerable — your code becomes a disposable artifact.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Install PDD" icon="download" href="/installation">
+    Get up and running in under 5 minutes with `uv` or `pip`
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Run your first prompt-to-code workflow with the Hello example
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Core Concepts" icon="lightbulb" href="/concepts/philosophy">
+    Understand the PDD philosophy and the mold paradigm
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Command Reference" icon="terminal" href="/commands/overview">
+    Every command, flag, and option documented
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## What PDD does
 
-Everything you need to create world-class documentation.
+PDD provides a complete workflow from a natural-language prompt to production-ready, tested code:
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+<Steps>
+  <Step title="Write a prompt file">
+    Describe what you want in a `.prompt` file using natural language. Prompts are modular and composable — one prompt per module.
+  </Step>
+  <Step title="Run pdd sync">
+    The `sync` command runs the full cycle automatically: resolves dependencies, generates code, creates runnable examples, verifies correctness, generates tests, fixes bugs, and back-propagates learnings to your prompt.
+  </Step>
+  <Step title="Iterate with prompts, not code">
+    When requirements change, update the prompt and regenerate. PDD's fingerprint-based change detection only regenerates what needs updating.
+  </Step>
+  <Step title="Implement GitHub issues automatically">
+    Use `pdd change <issue-url>` or `pdd bug <issue-url>` to let PDD implement or fix GitHub issues end-to-end using an agentic multi-step workflow.
+  </Step>
+</Steps>
 
-## Need inspiration?
+## Choose your workflow
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<CardGroup cols={3}>
+  <Card title="Web Interface" icon="browser" href="/quickstart">
+    Launch `pdd connect` for a visual browser-based UI — the easiest way to get started
+  </Card>
+  <Card title="Issue-Driven CLI" icon="github" href="/guides/issue-driven-development">
+    Point PDD at a GitHub issue and let it implement the feature or fix automatically
+  </Card>
+  <Card title="Prompt Workflow" icon="file-code" href="/guides/prompt-workflow">
+    Write prompt files and use `pdd sync` for full manual control over the generation cycle
+  </Card>
+</CardGroup>

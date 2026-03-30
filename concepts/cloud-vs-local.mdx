@@ -1,0 +1,260 @@
+---
+title: "Cloud mode vs local mode"
+description: "How PDD authenticates and selects models in cloud mode (default) and local mode, including API key setup and model configuration."
+---
+
+## Overview
+
+PDD commands can run either in cloud mode or local mode. Cloud mode is the default and requires no API key management. Local mode uses the `--local` flag and requires you to provide API keys for one or more LLM providers.
+
+<Columns cols={2}>
+  <Card title="Cloud mode (default)" icon="cloud">
+    GitHub SSO authentication. No API keys needed. Access to powerful models with automatic selection, cost optimization, and shared grounding from the PDD community.
+  </Card>
+  <Card title="Local mode (--local)" icon="server">
+    API keys required per provider. Uses LiteLLM to route to OpenAI, Anthropic, Google, or any supported provider. Full control over model selection.
+  </Card>
+</Columns>
+
+---
+
+## Cloud mode
+
+Cloud mode is the default for all PDD commands. It provides:
+
+- No need to manage API keys locally
+- Access to more powerful models
+- Shared examples and improvements across the PDD community
+- Automatic updates and improvements
+- Better cost optimization
+
+### Authentication flow
+
+Cloud mode uses GitHub Single Sign-On (SSO) for authentication.
+
+<Steps>
+  <Step title="Trigger authentication">
+    On first use of a cloud command, PDD automatically opens your default browser to the GitHub login page.
+  </Step>
+  <Step title="Log in with GitHub">
+    Sign in with your GitHub account and authorize PDD Cloud to access your GitHub profile.
+  </Step>
+  <Step title="Return to terminal">
+    Once authorized, return to your terminal. PDD resumes the command automatically.
+  </Step>
+  <Step title="Token stored locally">
+    The authentication token is securely stored locally and automatically refreshed as needed. You will not need to re-authenticate on subsequent runs.
+  </Step>
+</Steps>
+
+You can also manage authentication explicitly:
+
+```bash
+pdd auth
+```
+
+### Automated grounding
+
+In cloud mode, PDD uses **Automated Grounding** to prevent implementation drift. When you run `pdd generate`, the system:
+
+1. Embeds your prompt into a vector
+2. Searches for similar prompts in the cloud database (cosine similarity)
+3. Auto-injects the closest (prompt, code) pair as a few-shot example
+
+This is automatic — you do not configure it. On re-generation of an established module, your prior successful generation is typically the closest match, stabilizing the output over time.
+
+<Tip>
+Local users without cloud access must be more explicit in prompts — include structural guidance and explicit examples via `<include>`. Use a shared preamble for coding style. The minimal prompt guidance in the prompting guide assumes cloud access.
+</Tip>
+
+---
+
+## Local mode
+
+Use the `--local` flag to run commands without cloud connectivity. Local mode uses [LiteLLM](https://docs.litellm.ai) to route requests to supported providers.
+
+```bash
+pdd --local sync factorial_calculator
+pdd --local generate prompts/calculator_python.prompt
+```
+
+### API key setup
+
+Set environment variables for the providers you want to use:
+
+<CodeGroup>
+
+```bash OpenAI
+export OPENAI_API_KEY=your_api_key_here
+```
+
+```bash Anthropic
+export ANTHROPIC_API_KEY=your_api_key_here
+```
+
+```bash Google / Gemini
+export GEMINI_API_KEY=your_api_key_here
+# or
+export GOOGLE_API_KEY=your_api_key_here
+```
+
+</CodeGroup>
+
+Add these to your `.bashrc`, `.zshrc`, or equivalent shell profile for persistence.
+
+When keys are missing, PDD prompts for them interactively and securely stores them in your local `.env` file.
+
+<Note>
+`pdd setup` scans for API keys across `.env`, `~/.pdd/api-env.*`, and the shell environment. Run it after installation to configure keys, select models, and test connectivity:
+
+```bash
+pdd setup
+```
+</Note>
+
+### LiteLLM integration
+
+Local mode uses LiteLLM (version 1.75.5 or higher) which provides:
+
+- Support for multiple model providers: OpenAI, Anthropic, Google/Vertex AI, and more
+- Automatic model selection based on strength settings
+- Response caching for improved performance
+- Smart token usage tracking and cost estimation
+
+LiteLLM model identifiers typically follow the format `provider/model_name`:
+
+```text
+openai/gpt-4
+anthropic/claude-3-opus-20240229
+gemini/gemini-1.5-pro
+```
+
+For the full list of supported providers and model identifiers, see the [LiteLLM model list](https://docs.litellm.ai/docs/providers).
+
+---
+
+## Model configuration
+
+PDD selects models using a CSV configuration file (`llm_model.csv`). This file is loaded from the first location that exists, in order of precedence:
+
+| Precedence | Location | Description |
+|---|---|---|
+| 1 (highest) | `~/.pdd/llm_model.csv` | User-specific configuration |
+| 2 | `<PROJECT_ROOT>/.pdd/llm_model.csv` | Project-specific configuration |
+| 3 (lowest) | Bundled with PDD | Default fallback |
+
+### CSV columns
+
+| Column | Description |
+|---|---|
+| `provider` | LLM provider (e.g., `openai`, `anthropic`, `google`) |
+| `model` | LiteLLM model identifier (e.g., `gpt-4`, `claude-3-opus-20240229`) |
+| `input` | Cost per million input tokens (USD) |
+| `output` | Cost per million output tokens (USD) |
+| `coding_arena_elo` | ELO rating for coding ability — used for `--strength` selection |
+| `api_key` | Environment variable name for the required API key |
+| `structured_output` | Whether the model supports structured JSON output |
+| `reasoning_type` | Reasoning capability: `none`, `budget`, or `effort` |
+
+The bundled CSV includes top models with ELO ≥ 1400 across all LiteLLM-supported providers. For an up-to-date reference, see [`pdd/data/llm_model.csv`](https://github.com/promptdriven/pdd/blob/main/pdd/data/llm_model.csv) in the repository.
+
+---
+
+## LLM strength
+
+The `--strength` flag controls which model tier is selected based on ELO rating. It applies globally to any command:
+
+```bash
+pdd --strength 1.0 sync factorial_calculator   # Most powerful model
+pdd --strength 0.0 sync factorial_calculator   # Cheapest available model
+pdd --strength 0.5 sync factorial_calculator   # Default (base model)
+```
+
+| Value | Behavior |
+|---|---|
+| `0.0` | Cheapest available model (lowest ELO among available keys) |
+| `0.5` | Default base model |
+| `1.0` | Most powerful model (highest ELO rating) |
+
+Values between `0.0` and `1.0` select proportionally within the available model range. PDD filters the model list to only those for which you have a valid API key, then selects by ELO position within that filtered set.
+
+---
+
+## LLM reasoning allocation
+
+The `--time` flag controls the reasoning allocation for models that support extended reasoning capabilities (e.g., models with reasoning tokens or discrete effort levels):
+
+```bash
+pdd --time 1.0 sync factorial_calculator   # Maximum reasoning
+pdd --time 0.0 sync factorial_calculator   # Minimum reasoning
+pdd --time 0.25 sync factorial_calculator  # Default
+```
+
+| Value | Behavior |
+|---|---|
+| `0.0` | Minimum reasoning allocation |
+| `0.25` | Default |
+| `1.0` | Maximum available reasoning tokens or highest effort level |
+
+For models with specific reasoning token limits (e.g., 64k tokens), `1.0` utilizes the maximum. For models with discrete effort levels, `1.0` corresponds to the highest effort level. Values between `0.0` and `1.0` scale proportionally.
+
+<Note>
+The `--time` flag only affects models that have a `reasoning_type` of `budget` or `effort` in `llm_model.csv`. For models with `reasoning_type: none`, the flag has no effect.
+</Note>
+
+---
+
+## Additional model controls
+
+<AccordionGroup>
+  <Accordion title="Temperature (--temperature)">
+    Controls the randomness of model output. Default is `0.0` for deterministic, reproducible generation. Higher values increase diversity but may produce less coherent results.
+
+    ```bash
+    pdd --temperature 0.0 sync factorial_calculator  # Deterministic (default)
+    pdd --temperature 0.7 sync factorial_calculator  # More varied output
+    ```
+  </Accordion>
+  <Accordion title="Cost tracking (--output-cost)">
+    Enable cost tracking and write usage details to a CSV file. Tracks timestamp, model, command, cost (USD), input files, and output files for each operation.
+
+    ```bash
+    pdd --output-cost costs.csv sync factorial_calculator
+    ```
+
+    Set `PDD_OUTPUT_COST_PATH` to configure a default output path.
+  </Accordion>
+  <Accordion title="Verbose output (--verbose)">
+    Includes token count and context window usage for each LLM call. Useful for diagnosing context size issues or optimizing prompt efficiency.
+
+    ```bash
+    pdd --verbose sync factorial_calculator
+    ```
+  </Accordion>
+  <Accordion title="Budget limits (--budget)">
+    Set a maximum total cost for the entire operation. PDD stops before exceeding the budget.
+
+    ```bash
+    pdd --force sync --budget 5.0 factorial_calculator
+    ```
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Choosing between cloud and local
+
+<Tabs>
+  <Tab title="Use cloud mode when">
+    - You want zero API key management
+    - You want access to the most powerful models without provider accounts
+    - You want automated grounding from the PDD community
+    - You are getting started with PDD for the first time
+  </Tab>
+  <Tab title="Use local mode when">
+    - Your organization requires data to stay on-premises
+    - You already have API keys and prefer direct provider access
+    - You need to use a specific model not available in cloud mode
+    - You are running in an air-gapped environment
+  </Tab>
+</Tabs>

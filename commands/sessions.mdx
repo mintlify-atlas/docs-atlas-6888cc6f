@@ -1,0 +1,141 @@
+---
+title: "pdd sessions"
+description: "List, inspect, and clean up remote PDD sessions registered with PDD Cloud."
+---
+
+`pdd sessions` manages the remote PDD sessions associated with your PDD Cloud account. Remote sessions are created automatically when you run `pdd connect` while authenticated, and are deregistered when the server shuts down gracefully. Use `pdd sessions` to inspect active sessions and manually remove any orphaned ones.
+
+## Usage
+
+```bash
+pdd sessions SUBCOMMAND [OPTIONS]
+```
+
+## Subcommands
+
+### sessions list
+
+List all active remote sessions associated with your authenticated account.
+
+```bash
+pdd sessions list [OPTIONS]
+```
+
+<ParamField query="--json" type="boolean" default="false">
+  Output sessions as JSON instead of a formatted table. Useful for scripting.
+</ParamField>
+
+The table output includes the following columns:
+
+| Column | Description |
+|--------|-------------|
+| SESSION ID | Truncated unique identifier for the session |
+| PROJECT | Project name associated with the session |
+| CLOUD URL | Remote access URL via PDD Cloud |
+| STATUS | Session status: `active` or `stale` |
+| LAST SEEN | Timestamp of the last heartbeat |
+
+```bash
+# Human-readable table
+pdd sessions list
+
+# Machine-readable JSON
+pdd sessions list --json
+```
+
+---
+
+### sessions info
+
+Display detailed information about a specific session.
+
+```bash
+pdd sessions info SESSION_ID
+```
+
+<ParamField path="SESSION_ID" type="string" required>
+  The unique identifier of the session to inspect. Use `pdd sessions list` to find session IDs.
+</ParamField>
+
+Displays all available session metadata including project name, cloud URL, status, and last heartbeat time.
+
+```bash
+pdd sessions info abc12345
+```
+
+---
+
+### sessions cleanup
+
+Deregister one or more remote sessions.
+
+```bash
+pdd sessions cleanup [OPTIONS]
+```
+
+<ParamField query="--stale" type="boolean" default="false">
+  Remove only stale sessions (those with no recent heartbeat).
+</ParamField>
+
+<ParamField query="--all" type="boolean" default="false">
+  Remove all sessions for the current user, including active ones.
+</ParamField>
+
+<ParamField query="--force" type="boolean" default="false">
+  Skip the confirmation prompt before removing sessions.
+</ParamField>
+
+When neither `--stale` nor `--all` is specified, the command runs in interactive mode: it displays the session list and prompts you to enter session numbers, `stale`, or `all`.
+
+```bash
+# Remove only stale sessions
+pdd sessions cleanup --stale
+
+# Remove all sessions without confirmation
+pdd sessions cleanup --all --force
+
+# Interactive cleanup (select sessions to remove)
+pdd sessions cleanup
+```
+
+## Session lifecycle
+
+Sessions are managed automatically:
+
+1. **Created** — `pdd connect` registers a session with PDD Cloud when authenticated (unless `--local-only` is passed).
+2. **Heartbeat** — The running server sends periodic heartbeats to keep the session marked as `active`.
+3. **Deregistered** — The session is removed when `pdd connect` is stopped gracefully with `Ctrl+C`.
+
+<Note>
+  If a `pdd connect` instance is terminated ungracefully (e.g., killed or a crash), the session remains in a `stale` state in PDD Cloud. Use `pdd sessions cleanup --stale` to remove these orphaned sessions.
+</Note>
+
+## Authentication requirement
+
+All `pdd sessions` subcommands require an active PDD Cloud login. Run `pdd auth login` first if you are not authenticated.
+
+```bash
+pdd auth login
+pdd sessions list
+```
+
+## Examples
+
+```bash
+# View all active sessions
+pdd sessions list
+
+# Check the status of a specific session
+pdd sessions info abc12345
+
+# Clean up stale sessions after an ungraceful shutdown
+pdd sessions cleanup --stale
+
+# Remove everything (e.g., before switching projects)
+pdd sessions cleanup --all --force
+```
+
+## Related commands
+
+- [`pdd connect`](/commands/connect) — Creates and manages sessions; use `--local-only` to skip session registration.
+- [`pdd auth`](/commands/auth) — Authenticate with PDD Cloud before using session management.

@@ -1,0 +1,146 @@
+---
+title: "pdd auth"
+description: "Manage authentication with PDD Cloud using GitHub SSO."
+---
+
+`pdd auth` manages your PDD Cloud authentication state. It provides subcommands for signing in via GitHub SSO, checking the current session, retrieving the active token, clearing the token cache, and signing out.
+
+## Usage
+
+```bash
+pdd auth SUBCOMMAND [OPTIONS]
+```
+
+## Subcommands
+
+### auth login
+
+Authenticate with PDD Cloud via GitHub. Opens a web browser to complete the OAuth flow using an ephemeral code.
+
+```bash
+pdd auth login [OPTIONS]
+```
+
+<ParamField query="--browser / --no-browser" type="boolean">
+  Control whether the browser is opened automatically. Auto-detected based on environment if not specified. Use `--no-browser` in headless environments — the command will display a URL to open manually.
+</ParamField>
+
+The authentication flow:
+
+<Steps>
+  <Step title="Open browser">
+    PDD opens your default browser to the GitHub login page (or prints a URL if `--no-browser` is set).
+  </Step>
+  <Step title="Authorize">
+    Log in with your GitHub account and authorize PDD Cloud to access your GitHub profile.
+  </Step>
+  <Step title="Return to terminal">
+    Once authorized, return to your terminal. PDD stores the token securely at `~/.pdd/jwt_cache`.
+  </Step>
+</Steps>
+
+```bash
+pdd auth login
+
+# Headless environments (no browser available)
+pdd auth login --no-browser
+```
+
+---
+
+### auth status
+
+Display the current authentication state and the active account.
+
+```bash
+pdd auth status [OPTIONS]
+```
+
+<ParamField query="--verify" type="boolean" default="false">
+  Verify authentication by actually attempting to refresh the token. Without this flag, only cached credentials are checked.
+</ParamField>
+
+Exit codes:
+- `0` — Authenticated
+- `1` — Not authenticated
+
+```bash
+# Quick check (uses cached credentials)
+pdd auth status
+
+# Deep verification (attempts token refresh)
+pdd auth status --verify
+```
+
+<Note>
+  If only a refresh token exists (no cached JWT), `auth status` shows a warning that the token is expired and will refresh on next use. Run `pdd auth status --verify` to test if the refresh will succeed, or run `pdd auth login` to refresh immediately.
+</Note>
+
+---
+
+### auth logout
+
+Remove the stored authentication credentials locally. Does not invalidate the token server-side.
+
+```bash
+pdd auth logout
+```
+
+---
+
+### auth token
+
+Print the current authentication token to stdout. Useful for scripts or tools that need to make authenticated requests to PDD Cloud.
+
+```bash
+pdd auth token [OPTIONS]
+```
+
+<ParamField query="--format" type="string" default="raw">
+  Output format. Options:
+  - `raw` — Print just the token string.
+  - `json` — Print structured JSON including the token and its expiration timestamp.
+</ParamField>
+
+```bash
+# Print raw token
+pdd auth token
+
+# Print token with expiration info
+pdd auth token --format json
+```
+
+---
+
+### auth clear-cache
+
+Clear the stored JWT token cache. Useful when switching between environments (production vs. staging) or resolving token audience mismatch errors.
+
+```bash
+pdd auth clear-cache
+```
+
+After clearing the cache, re-authenticate with `pdd auth login`.
+
+## Token storage
+
+Authentication tokens are stored at `~/.pdd/jwt_cache`. The token is automatically refreshed as needed during cloud operations.
+
+## Examples
+
+```bash
+# Full authentication flow
+pdd auth login
+pdd auth status
+pdd auth token
+
+# Verify and recover from an expired token
+pdd auth status --verify
+# If verification fails:
+pdd auth logout && pdd auth login
+```
+
+## Related commands
+
+- [`pdd connect`](/commands/connect) — Requires authentication to register a session with PDD Cloud.
+- [`pdd sessions`](/commands/sessions) — Manage remote sessions that become available after authenticating.

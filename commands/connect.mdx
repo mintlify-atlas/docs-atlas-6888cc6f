@@ -1,0 +1,88 @@
+---
+title: "pdd connect"
+description: "Launch the PDD web interface at localhost:9876 for visual, browser-based interaction with all PDD commands."
+---
+
+`pdd connect` is the recommended entry point for PDD. It starts a local FastAPI server and opens a browser-based interface where you can run any PDD command visually, browse and edit your prompt and code files, and optionally access the session remotely via PDD Cloud.
+
+## Usage
+
+```bash
+pdd [GLOBAL OPTIONS] connect [OPTIONS]
+```
+
+## Options
+
+<ParamField query="--port" type="integer" default="9876">
+  Port for the local server to listen on. If the default port is in use, PDD automatically scans ports 9876–9899 for an available one.
+</ParamField>
+
+<ParamField query="--host" type="string" default="127.0.0.1">
+  Host to bind to. Defaults to localhost only. Changing this without `--allow-remote` will display a security warning.
+</ParamField>
+
+<ParamField query="--allow-remote" type="boolean" default="false">
+  Allow non-localhost connections. When set, the server binds to `0.0.0.0`. Using this flag without `--token` shows a security warning and requires confirmation.
+</ParamField>
+
+<ParamField query="--token" type="string">
+  Bearer token for authentication. Recommended when using `--allow-remote`.
+</ParamField>
+
+<ParamField query="--no-browser" type="boolean" default="false">
+  Do not open the browser automatically when the server starts.
+</ParamField>
+
+<ParamField query="--frontend-url" type="string">
+  Custom frontend URL to open in the browser instead of the default local address.
+</ParamField>
+
+<ParamField query="--local-only" type="boolean" default="false">
+  Skip registration with PDD Cloud. The session will not be accessible remotely. The server still runs fully locally.
+</ParamField>
+
+<ParamField query="--session-name" type="string">
+  A custom name for this session. Useful for identifying sessions when running multiple instances.
+</ParamField>
+
+## What the web interface provides
+
+- **Command execution** — Run `pdd change`, `pdd bug`, `pdd fix`, `pdd sync`, and all other PDD commands with real-time visual feedback.
+- **File browser** — View and edit prompt files, generated code, tests, and examples directly in the browser.
+- **Remote access** — When authenticated with PDD Cloud, your session is automatically registered, allowing access from any browser. Use `--local-only` to disable this.
+- **REST API** — A programmatic API is also available at `http://localhost:9876`, with interactive documentation at `http://localhost:9876/docs`.
+
+## Remote session registration
+
+By default, `pdd connect` registers your session with PDD Cloud when you are authenticated (see `pdd auth login`). This allows you to access the interface from any browser without port-forwarding. The session is automatically deregistered when you stop the server with `Ctrl+C`.
+
+If you are not authenticated, the server runs in local-only mode automatically and prompts you to run `pdd auth login` to enable remote access.
+
+## Examples
+
+```bash
+# Start with default settings (opens browser automatically)
+pdd connect
+
+# Start on a custom port without opening the browser
+pdd connect --port 8080 --no-browser
+
+# Allow remote connections with authentication
+pdd connect --allow-remote --token "your-secret-token"
+
+# Run in local-only mode (no cloud registration)
+pdd connect --local-only
+
+# Start with a custom session name
+pdd connect --session-name "my-dev-server"
+```
+
+<Warning>
+  When using `--allow-remote` without `--token`, anyone on your network could execute code on your machine. Always pair `--allow-remote` with a `--token` for authenticated access.
+</Warning>
+
+## Related commands
+
+- [`pdd auth`](/commands/auth) — Authenticate with PDD Cloud to enable remote session access.
+- [`pdd sessions`](/commands/sessions) — List and manage your registered remote sessions.
+- [`pdd setup`](/commands/setup) — Configure API keys and agentic CLI tools before using `connect`.

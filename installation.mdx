@@ -1,0 +1,210 @@
+---
+title: "Installation"
+description: "Install the PDD CLI on macOS, Linux, or Windows and run the setup wizard to configure your API keys."
+---
+
+## Prerequisites
+
+PDD requires **Python 3.12 or higher**. Check your version before installing:
+
+```bash
+python3 --version
+```
+
+<Tabs>
+  <Tab title="macOS">
+    <Steps>
+      <Step title="Install Xcode Command Line Tools">
+        Required for Python compilation:
+
+        ```bash
+        xcode-select --install
+        ```
+      </Step>
+      <Step title="Install Homebrew">
+        ```bash
+        /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+        ```
+
+        After installation, add Homebrew to your PATH:
+
+        ```bash
+        echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >> ~/.zprofile && eval "$(/opt/homebrew/bin/brew shellenv)"
+        ```
+      </Step>
+      <Step title="Install Python (if needed)">
+        ```bash
+        # Check your version first
+        python3 --version
+
+        # If not found or below 3.12, install via Homebrew
+        brew install python
+        ```
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="Linux">
+    Most Linux distributions ship with Python. Verify you have 3.12+:
+
+    ```bash
+    python3 --version
+    ```
+
+    If your distro's package manager provides an older version, install Python 3.12 from [python.org](https://www.python.org/downloads/) or use your distro's backport repository.
+  </Tab>
+  <Tab title="Windows">
+    Download and install Python 3.12+ from [python.org](https://www.python.org/downloads/). Make sure to check **Add Python to PATH** during installation.
+
+    <Note>
+      The commands below use PowerShell. Run PowerShell as Administrator when installing uv.
+    </Note>
+  </Tab>
+</Tabs>
+
+## Install PDD
+
+### Recommended: uv
+
+[uv](https://github.com/astral-sh/uv) provides faster installs, automatic environment setup, and better isolation than pip.
+
+<Tabs>
+  <Tab title="macOS / Linux">
+    <Steps>
+      <Step title="Install uv">
+        ```bash
+        curl -LsSf https://astral.sh/uv/install.sh | sh
+        ```
+
+        You may need to restart your terminal or source your shell profile for the `uv` command to become available.
+      </Step>
+      <Step title="Install PDD">
+        ```bash
+        uv tool install pdd-cli
+        ```
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="Windows (PowerShell)">
+    <Steps>
+      <Step title="Install uv">
+        ```powershell
+        (Invoke-WebRequest -Uri "https://astral.sh/uv/install.ps1" -UseBasicParsing).Content | pwsh -Command -
+        ```
+      </Step>
+      <Step title="Install PDD">
+        ```powershell
+        uv tool install pdd-cli
+        ```
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+Installing via `uv tool install` ensures:
+
+- Faster installs with optimized dependency resolution
+- Automatic environment setup without manual configuration
+- Proper handling of the `PDD_PATH` environment variable
+- Better isolation from other Python packages
+
+### Alternative: pip
+
+```bash
+pip install pdd-cli
+```
+
+<Tip>
+  If you get a permission error, use `pip install --user pdd-cli` to install into your user directory.
+</Tip>
+
+### Virtual environment
+
+If you prefer to keep PDD isolated in a virtual environment:
+
+<CodeGroup>
+
+```bash macOS / Linux
+python -m venv pdd-env
+source pdd-env/bin/activate
+pip install pdd-cli
+```
+
+```powershell Windows
+python -m venv pdd-env
+pdd-env\Scripts\activate
+pip install pdd-cli
+```
+
+</CodeGroup>
+
+## Verify installation
+
+```bash
+pdd --version
+```
+
+If the command is not found, add the uv tools directory to your PATH:
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Add this line to your `~/.bashrc` or `~/.zshrc` to make it permanent.
+
+## Post-install setup
+
+Run the interactive setup wizard immediately after installation:
+
+```bash
+pdd setup
+```
+
+The wizard runs through six steps:
+
+1. Detects agentic CLI tools (Claude Code, Gemini CLI, Codex CLI) and offers installation and API key configuration
+2. Scans for API keys across `.env`, `~/.pdd/api-env.*`, and your shell environment — prompts you to add one if none are found
+3. Configures models from a reference list of top-rated models across all LiteLLM-supported providers based on your available keys
+4. Optionally creates a `.pddrc` project config
+5. Tests the first available model with a real LLM call
+6. Prints a structured summary of CLIs, keys, models, and the test result
+
+<Warning>
+  After setup completes, source the API environment file so your keys take effect in the current terminal session:
+
+  ```bash
+  source ~/.pdd/api-env.zsh   # or api-env.bash, depending on your shell
+  ```
+
+  New terminal windows load keys automatically.
+</Warning>
+
+You can re-run `pdd setup` at any time to update keys, add providers, or reconfigure settings. If you skip setup, the first regular `pdd` command you run will detect the missing configuration and print a reminder banner.
+
+## Auto-update control
+
+PDD automatically updates itself to keep you on the latest version. Control this with the `PDD_AUTO_UPDATE` environment variable:
+
+```bash
+# Disable auto-updates
+export PDD_AUTO_UPDATE=false
+
+# Re-enable auto-updates (default)
+export PDD_AUTO_UPDATE=true
+```
+
+Add this to your shell config file (`.bashrc`, `.zshrc`) for a persistent setting. Disabling auto-updates is useful in CI/CD pipelines and production environments where version stability is required.
+
+## Shell completion
+
+PDD includes shell completion support, configured automatically by `pdd setup`. Completion enables tab-completion for commands and flags in your terminal.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Run your first prompt-to-code workflow in minutes
+  </Card>
+  <Card title="Command reference" icon="terminal" href="/commands/overview">
+    Browse every command, flag, and option
+  </Card>
+</CardGroup>

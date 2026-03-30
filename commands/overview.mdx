@@ -1,0 +1,207 @@
+---
+title: "Command overview"
+description: "Global options and command relationships for the PDD CLI."
+---
+
+## Basic usage
+
+```bash
+pdd [GLOBAL OPTIONS] COMMAND [OPTIONS] [ARGS]...
+```
+
+Every PDD command accepts a set of global options that control model selection, verbosity, and runtime behavior. Pass them before the subcommand name.
+
+## Command relationships
+
+The diagram below shows how PDD commands relate to each other. Entry points at the top feed into the `sync` workflow, which orchestrates the full development cycle.
+
+```mermaid
+graph TB
+    subgraph Entry Points
+        connect["pdd connect (Web UI - Recommended)"]
+        cli["Direct CLI"]
+        ghapp["GitHub App"]
+    end
+
+    gen_url["pdd generate &lt;url&gt;"]
+
+    subgraph sync workflow
+        sync["pdd sync"]
+        s_deps["auto-deps"]
+        s_gen["generate"]
+        s_example["example"]
+        s_crash["crash"]
+        s_verify["verify"]
+        s_test["test"]
+        s_fix["fix"]
+        s_update["update"]
+    end
+
+    checkup["pdd checkup &lt;url&gt;"]
+    test_url["pdd test &lt;url&gt;"]
+    bug_url["pdd bug &lt;url&gt;"]
+    fix_url["pdd fix &lt;url&gt;"]
+    change["pdd change &lt;url&gt;"]
+    sync_url["pdd sync &lt;url&gt;"]
+
+    connect --> gen_url
+    cli --> gen_url
+    ghapp --> gen_url
+    gen_url --> sync
+    sync --> s_deps
+    s_deps --> s_gen
+    s_gen --> s_example
+    s_example --> s_crash
+    s_crash --> s_verify
+    s_verify --> s_test
+    s_test --> s_fix
+    s_fix --> s_update
+    sync --> checkup
+    checkup --> test_url
+    checkup --> bug_url
+    checkup --> change
+    test_url --> fix_url
+    bug_url --> fix_url
+    change --> sync_url
+    sync_url -.-> sync
+```
+
+**Key concepts:**
+
+- **Entry points** — `pdd connect` (web UI), direct CLI, or the GitHub App.
+- **Start** — `pdd generate <url>` scaffolds architecture, prompts, and `.pddrc` from a PRD GitHub issue.
+- **Core loop** — `pdd sync` runs the full auto-deps → generate → example → crash → verify → test → fix → update cycle for each module.
+- **Health check** — `pdd checkup <url>` identifies what needs attention next.
+- **Defect path** — `test <url>` or `bug <url>` surfaces failing tests → `fix <url>` resolves them.
+- **Feature path** — `change <url>` implements the feature → `sync <url>` re-runs sync across affected modules.
+
+## Global options
+
+These options are accepted by every PDD command. Place them between `pdd` and the subcommand name.
+
+<ParamField path="--force" type="flag">
+  Skip all interactive prompts, including file overwrite confirmations and API key requests. Use in CI/automation pipelines.
+</ParamField>
+
+<ParamField path="--strength" type="float" default="0.5">
+  Set the AI model strength (0.0–1.0).
+
+  - `0.0` — cheapest available model
+  - `0.5` — default base model
+  - `1.0` — most powerful model (highest ELO rating)
+</ParamField>
+
+<ParamField path="--time" type="float" default="0.25">
+  Controls reasoning token allocation for models that support it (0.0–1.0).
+
+  - For models with token limits (e.g., 64k), `1.0` uses the maximum available tokens.
+  - For models with discrete effort levels, `1.0` corresponds to the highest effort.
+  - Values between 0.0 and 1.0 scale proportionally.
+</ParamField>
+
+<ParamField path="--temperature" type="float" default="0.0">
+  Output randomness. Higher values increase diversity but reduce determinism. Lower values produce focused, repeatable outputs.
+</ParamField>
+
+<ParamField path="--verbose" type="flag">
+  Increase output verbosity. Includes token counts and context window usage for each LLM call.
+</ParamField>
+
+<ParamField path="--quiet" type="flag">
+  Minimal output. Suppresses all non-error messages.
+</ParamField>
+
+<ParamField path="--output-cost" type="string">
+  Path to a CSV file for cost tracking. Records timestamp, model, command, cost (USD), input files, and output files for each operation.
+
+  Alternatively, set `PDD_OUTPUT_COST_PATH` as an environment variable for a persistent default.
+</ParamField>
+
+<ParamField path="--review-examples" type="flag">
+  Review and optionally exclude few-shot examples before command execution. For each candidate example, you can accept, exclude, or skip it.
+</ParamField>
+
+<ParamField path="--local" type="flag">
+  Run locally instead of in the cloud. Requires API keys for at least one supported LLM provider (OpenAI, Anthropic, Google, etc.).
+</ParamField>
+
+<ParamField path="--core-dump" type="flag">
+  Capture a debug bundle for this run so it can be replayed and analyzed later. PDD records the full command, logs, prompts, generated code, and key metadata. The bundle path is printed at the end of the run.
+
+  ```bash
+  pdd --core-dump sync factorial_calculator
+  pdd --core-dump crash prompts/calc_python.prompt src/calc.py examples/run_calc.py crash_errors.log
+  ```
+
+  Attach the bundle when filing a bug report with `pdd report-core`.
+</ParamField>
+
+<ParamField path="--context" type="string">
+  Override automatic context detection and use the named context from `.pddrc`.
+
+  ```bash
+  pdd --context backend sync calculator
+  ```
+</ParamField>
+
+<ParamField path="--list-contexts" type="flag">
+  List all available contexts defined in the nearest `.pddrc` file, then exit. No commands or auto-update checks run.
+</ParamField>
+
+## Context selection
+
+PDD reads the nearest `.pddrc` file (searching upward from the current directory) and selects a context automatically based on the current directory path.
+
+- `--list-contexts` prints available context names and exits immediately (status 0).
+- `--context CONTEXT_NAME` is validated early; an unknown name causes a `UsageError` (exit code 2).
+- Configuration precedence: CLI options > `.pddrc` context > environment variables > built-in defaults.
+
+## Cost tracking
+
+Enable cost tracking on any command:
+
+```bash
+pdd --output-cost costs.csv sync factorial_calculator
+```
+
+The CSV records:
+
+| Column | Description |
+|---|---|
+| `timestamp` | Date and time of the execution |
+| `model` | Model used |
+| `command` | PDD command |
+| `cost` | Estimated cost in USD |
+| `input_files` | Input files involved |
+| `output_files` | Output files generated or modified |
+
+## Cloud vs local execution
+
+By default, all commands run in cloud mode using GitHub SSO for authentication. Cloud mode provides:
+
+- No local API key management
+- Access to powerful models
+- Shared community examples and improvements
+- Automatic updates and cost optimization
+
+To run locally, pass `--local` and set the appropriate API key:
+
+```bash
+export OPENAI_API_KEY=your_key_here
+pdd --local generate my_module_python.prompt
+```
+
+<Note>
+  PDD's local mode uses LiteLLM for model interaction. See the [model configuration documentation](/commands/overview) for details on the `llm_model.csv` configuration file.
+</Note>
+
+## Getting help
+
+```bash
+# List all commands
+pdd --help
+
+# Help for a specific command
+pdd sync --help
+pdd generate --help
+```

@@ -1,0 +1,224 @@
+---
+title: "pdd fix"
+description: "Fix failing tests and code errors — either from a GitHub issue with a 10-step agentic workflow, or manually with explicit file arguments."
+---
+
+## Overview
+
+`pdd fix` resolves test failures and code errors. It supports three modes:
+
+- **Agentic E2E fix** (default when passed a GitHub issue URL) — orchestrates a 10-step iterative workflow across multiple dev units, including post-push CI validation.
+- **User story fix** — applies a single story to prompts and re-validates it.
+- **Manual fix** — single dev-unit fixing with explicit file arguments.
+
+## Usage
+
+<Tabs>
+  <Tab title="Agentic (GitHub issue)">
+    ```bash
+    pdd [GLOBAL OPTIONS] fix [OPTIONS] GITHUB_ISSUE_URL
+    ```
+  </Tab>
+  <Tab title="Manual">
+    ```bash
+    pdd [GLOBAL OPTIONS] fix --manual [OPTIONS] PROMPT_FILE CODE_FILE UNIT_TEST_FILE [UNIT_TEST_FILE...] ERROR_FILE
+    ```
+  </Tab>
+  <Tab title="User story">
+    ```bash
+    pdd [GLOBAL OPTIONS] fix user_stories/story__my_flow.md
+    ```
+  </Tab>
+</Tabs>
+
+## Common options
+
+<ParamField path="--manual" type="flag">
+  Use manual mode with explicit file arguments. Required for single dev-unit fixing.
+</ParamField>
+
+<ParamField path="--protect-tests / --no-protect-tests" type="flag" default="--no-protect-tests">
+  When enabled, prevents the LLM from modifying test files. The LLM treats tests as read-only specifications and only fixes code. Especially useful when tests were created by `pdd bug` and are known to be correct.
+</ParamField>
+
+## Agentic E2E fix options
+
+<ParamField path="--timeout-adder" type="float" default="0.0">
+  Additional seconds to add to each step's timeout.
+</ParamField>
+
+<ParamField path="--max-cycles" type="integer" default="5">
+  Maximum number of outer loop cycles before giving up.
+</ParamField>
+
+<ParamField path="--resume / --no-resume" type="flag" default="--resume">
+  Resume from saved state if available. Use `--no-resume` to start fresh.
+</ParamField>
+
+<ParamField path="--force" type="flag">
+  Override the branch mismatch safety check. By default, the command aborts if the current git branch does not match the expected branch from the issue.
+</ParamField>
+
+<ParamField path="--no-github-state" type="flag">
+  Disable GitHub issue comment-based state persistence. By default, state is stored in a hidden comment for cross-machine resume.
+</ParamField>
+
+<ParamField path="--ci-retries" type="integer" default="3">
+  Maximum number of post-push CI fix attempts.
+</ParamField>
+
+<ParamField path="--skip-ci" type="flag">
+  Skip post-push CI validation entirely.
+</ParamField>
+
+## Manual mode options
+
+<ParamField path="--output-test" type="string">
+  Where to save the fixed unit test file. Defaults to `test_<basename>_fixed.<extension>`. When multiple test files are provided, only the last processed file is written to this location.
+</ParamField>
+
+<ParamField path="--output-code" type="string">
+  Where to save the fixed code file. Defaults to `<basename>_fixed.<extension>`, or to `PDD_FIX_CODE_OUTPUT_PATH` if set.
+</ParamField>
+
+<ParamField path="--output-results" type="string">
+  Where to save the fix results log. Defaults to `<basename>_fix_results.log`, or to `PDD_FIX_RESULTS_OUTPUT_PATH` if set.
+</ParamField>
+
+<ParamField path="--loop" type="flag">
+  Enable the iterative fixing loop. The command attempts repeated fixes until tests pass, the budget is exhausted, or `--max-attempts` is reached.
+</ParamField>
+
+<ParamField path="--verification-program" type="string">
+  Path to a verification program used with `--loop` to confirm the code still runs correctly after each fix attempt.
+</ParamField>
+
+<ParamField path="--max-attempts" type="integer" default="3">
+  Maximum number of fix attempts in `--loop` mode.
+</ParamField>
+
+<ParamField path="--budget" type="float" default="5.0">
+  Maximum cost in USD allowed for the fixing process.
+</ParamField>
+
+<ParamField path="--auto-submit" type="flag">
+  Automatically submit the example to PDD Cloud if all unit tests pass during the fix loop.
+</ParamField>
+
+<ParamField path="--agentic-fallback / --no-agentic-fallback" type="flag" default="--agentic-fallback">
+  Enable agentic fallback in `--loop` mode. If the standard fix loop fails after all attempts, a project-aware CLI agent (Claude, Gemini, or Codex) is invoked with broader context to attempt a fix.
+</ParamField>
+
+## Agentic E2E fix workflow (10 steps)
+
+When passed a GitHub issue URL, `fix` orchestrates the following workflow:
+
+<Steps>
+  <Step title="Run unit tests">
+    Execute unit tests from the issue and run `pdd fix` on each failing test sequentially.
+  </Step>
+  <Step title="Run E2E tests">
+    Execute end-to-end tests to identify failures. Stops if all pass.
+  </Step>
+  <Step title="Root cause analysis">
+    Analyze failures against documentation to determine if issues are in code, tests, or both.
+  </Step>
+  <Step title="Fix E2E tests">
+    If E2E tests themselves are incorrect, fix them and return to step 2.
+  </Step>
+  <Step title="Identify dev units">
+    Determine which dev units are involved in the failures.
+  </Step>
+  <Step title="Create unit tests">
+    For code bugs, create or append unit tests for the affected dev units.
+  </Step>
+  <Step title="Verify tests">
+    Run new unit tests to confirm they detect the bugs and will pass once fixed.
+  </Step>
+  <Step title="Run PDD fix">
+    Execute `pdd fix` sequentially on failing unit tests for each dev unit.
+  </Step>
+  <Step title="Verify all">
+    Final verification that all tests pass locally.
+  </Step>
+  <Step title="CI validation">
+    Poll external CI, retrieve logs on failure, and run an LLM fix loop to remediate CI-specific issues (lint, artifacts, build).
+  </Step>
+</Steps>
+
+**Cross-machine resume:** State is persisted in a hidden GitHub issue comment. Resume on any machine by checking out the branch and re-running `pdd fix`. Use `--no-github-state` to disable.
+
+**Prerequisites:**
+- `gh` CLI must be installed and authenticated.
+- At least one supported agent CLI (Claude, Gemini, or Codex) with API key configured.
+- For CI validation, the current branch must have an open PR on GitHub.
+
+## Agentic fallback (manual loop mode)
+
+When `--loop` is enabled in manual mode and the standard iterative fix process fails all attempts, the agentic fallback invokes a project-aware CLI agent. Agents are tried in this order:
+
+1. **Anthropic Claude** — requires `claude` CLI in PATH and `ANTHROPIC_API_KEY`.
+2. **Google Gemini** — requires `gemini` CLI in PATH and `GOOGLE_API_KEY` or `GEMINI_API_KEY`.
+3. **OpenAI Codex** — requires `codex` CLI in PATH and `OPENAI_API_KEY`.
+
+```bash
+# Loop mode with agentic fallback enabled (default)
+pdd fix --manual --loop \
+  factorial_calculator_python.prompt src/factorial_calculator.py tests/test_factorial_calculator.py
+
+# Disable agentic fallback
+pdd fix --manual --loop --no-agentic-fallback \
+  factorial_calculator_python.prompt src/factorial_calculator.py tests/test_factorial_calculator.py
+```
+
+## Relationship with `pdd bug`
+
+`pdd fix` and `pdd bug` work together:
+
+1. `pdd bug <issue_url>` analyzes the bug, reproduces it, and generates failing unit tests.
+2. `pdd fix <issue_url>` iteratively fixes the failing tests across all affected dev units.
+
+When `pdd bug` created the tests and they are known to be correct, use `--protect-tests` to prevent `pdd fix` from modifying them:
+
+```bash
+pdd bug https://github.com/myorg/myrepo/issues/42
+pdd fix --protect-tests https://github.com/myorg/myrepo/issues/42
+```
+
+## Examples
+
+```bash
+# Agentic fix from a GitHub issue
+pdd fix https://github.com/myorg/myrepo/issues/42
+
+# With custom timeout and cycle limit
+pdd fix --timeout-adder 30 --max-cycles 10 https://github.com/myorg/myrepo/issues/42
+
+# Increase CI fix retries
+pdd fix --ci-retries 5 https://github.com/myorg/myrepo/issues/42
+
+# Skip CI validation
+pdd fix --skip-ci https://github.com/myorg/myrepo/issues/42
+
+# Start fresh (ignore saved state)
+pdd fix --no-resume https://github.com/myorg/myrepo/issues/42
+
+# Protect tests from modification
+pdd fix --protect-tests https://github.com/myorg/myrepo/issues/42
+
+# Manual fix with multiple test files
+pdd fix --manual \
+  --output-code src/calculator_fixed.py \
+  --output-results results/fix_results.log \
+  factorial_calculator_python.prompt \
+  src/factorial_calculator.py \
+  tests/test_factorial_calculator.py \
+  tests/test_factorial_calculator_edge_cases.py \
+  errors.log
+
+# Manual iterative fix loop
+pdd fix --manual --loop --max-attempts 5 --budget 10.0 \
+  factorial_calculator_python.prompt \
+  src/factorial_calculator.py \
+  tests/test_factorial_calculator.py
+```

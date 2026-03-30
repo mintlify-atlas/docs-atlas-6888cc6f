@@ -1,0 +1,227 @@
+---
+title: "PDD philosophy"
+description: "How the Mold Paradigm reframes software development by making prompts the source of truth and code a generated artifact."
+---
+
+## Prompts as source of truth
+
+Prompt-Driven Development (PDD) inverts traditional software development by treating prompts as the primary artifact — not code. The prompt is authoritative; code is a generated artifact that flows from it.
+
+This has three direct consequences:
+
+- **Maintenance cost falls.** 80–90% of software cost is post-creation. Patching accretes complexity; regeneration from a clear prompt preserves integrity.
+- **Intent is preserved.** Prompts capture the "why" behind code in a way that comments rarely do. The prompt encodes goals, constraints, and rationale in one place.
+- **Batch leverage.** Modern LLMs make full-module regeneration practical and cost-effective. Changing the prompt and regenerating is cheaper and safer than accumulating patches.
+
+<Note>
+"Cheap generation" doesn't mean "no effort." Good prompts, comprehensive tests, and careful verification all require work. PDD shifts **where** effort is invested — to specification and constraints — rather than whether effort is required.
+</Note>
+
+---
+
+## The Mold Paradigm
+
+To understand why PDD represents a fundamental shift rather than just a new tool, consider manufacturing's transition from wood carving to injection molding.
+
+### The wood era (hand-written code)
+
+In pre-industrial craftsmanship, materials were cheap and labor was expensive. Each piece was hand-carved and unique. Modifications meant carefully chipping away at existing work. The artifact accumulated the history of every cut, and skill resided in the craftsman's hands.
+
+Traditional software development mirrors this exactly:
+
+- Compute is cheap; developer time is expensive
+- Each codebase is hand-written and unique
+- Bug fixes mean surgically editing existing lines
+- Code accumulates patches, workarounds, and "temporary" fixes
+- Skill is measured by navigating legacy complexity
+
+### The plastic era (generated code)
+
+When injection molding emerged, it didn't just make production faster — it triggered a **value migration**:
+
+- Tooling (molds) became the expensive upfront investment
+- Per-unit cost approached zero
+- Objects became disposable — regenerate identical copies at will
+- Modifications meant changing the mold, not the object
+- Skill shifted to mold design
+- Value migrated to the mold (the specification)
+
+PDD mirrors this shift:
+
+| Injection molding | PDD |
+|---|---|
+| Mold | Tests + prompt |
+| Mold walls | Individual test cases |
+| Mold cavity | The behavioral space allowed |
+| Injection point | Prompt requirements |
+| Plastic material | LLM capability |
+| Material formulation | Grounding (few-shot examples) |
+| Molded object | Generated code |
+| Production run | `pdd generate` |
+| Mold refinement | Adding tests after bugs |
+| Discarding defective units | Regenerating instead of patching |
+
+### The key insight
+
+When plastic emerged, early adopters made a category error: "Now we can make cheaper wood-like things!" They focused on the output rather than the paradigm shift.
+
+Similarly, many view AI coding tools as "faster typing" — using LLMs to patch code, treating prompts as ephemeral instructions. They're making cheaper wood.
+
+The real insight: **value has migrated from the artifact to the specification.** The prompt and tests are the mold; code is just what comes out.
+
+> In wood carving, value lives in the artifact. In injection molding, value lives in the mold. In traditional coding, value lives in the code. In PDD, value lives in the prompt and tests.
+
+---
+
+## The three capitals
+
+PDD success depends on three types of accumulated "capital":
+
+<CardGroup cols={3}>
+  <Card title="Test capital" icon="shield-check">
+    Tests define the **negative space** — what generated code cannot violate. Each test is a mold wall. Each bug discovered adds a wall. More walls means more constrained output and more consistent regenerations.
+  </Card>
+  <Card title="Prompt capital" icon="pen-line">
+    The prompt directs **what fills the mold** — intent, contracts, and requirements. It answers "what do we want?" while tests answer "what must it satisfy?"
+  </Card>
+  <Card title="Grounding capital" icon="database">
+    Grounding determines the **properties of the material** being injected. The same prompt with different grounding (few-shot examples) produces different implementation patterns.
+  </Card>
+</CardGroup>
+
+### The precision trade-off
+
+As test coverage increases, prompt precision requirements decrease:
+
+| PDD scenario | Equivalent | Prompt precision needed |
+|---|---|---|
+| Few tests | 3D printing | High — prompt must specify every behavior |
+| Many tests | Injection molding | Lower — tests constrain the output |
+
+Each test you add is a wall the generated code cannot violate. With enough walls, the prompt only needs to specify intent — the tests handle the rest.
+
+<Tip>
+More tests, less prompt. The mold does the precision work.
+</Tip>
+
+### The compound interest of molds
+
+| Investment | Returns |
+|---|---|
+| Write tests once | Constrain all future generations |
+| Add test for a bug | Bug can never recur |
+| Improve the prompt | All future regenerations improve |
+| Grounding accumulates | Similar modules benefit automatically |
+
+Contrast this with patching: a patch fixes one instance and similar bugs can recur. A test (mold wall) adds a permanent constraint — infinite compound returns.
+
+### The ratchet effect
+
+Each bug discovered → test added → wall becomes permanent → mold is more precise → regeneration is safer → more bugs found → more walls added.
+
+The system gets more constrained over time, not less. Unlike patched codebases that accumulate complexity, PDD codebases accumulate *constraints* while code stays clean because it is regenerated fresh each time.
+
+---
+
+## Mental model shifts
+
+Working effectively with PDD requires three mental shifts:
+
+<AccordionGroup>
+  <Accordion title="Prompt-first thinking">
+    Always start by defining what you want in a prompt before generating any code. The prompt is the programming language. Code is the output.
+  </Accordion>
+  <Accordion title="Bidirectional flow">
+    **Prompt → Code** is the primary direction (generation). **Code → Prompt** is secondary but crucial — keeping prompts in sync when implementation learnings arise. PDD's `update` command back-propagates learnings from code into the prompt automatically.
+  </Accordion>
+  <Accordion title="Modular prompts">
+    Just as you modularize code, modularize prompts into self-contained units that compose via explicit interfaces. One prompt maps to one file or narrowly scoped module. Modules integrate through their examples, which serve as token-efficient interfaces.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## PDD design patterns
+
+<AccordionGroup>
+  <Accordion title="Dependency injection via auto-deps">
+    `pdd auto-deps` automatically discovers and injects relevant code examples and documentation files into a prompt as `<include>` directives. This prevents prompts from becoming islands that duplicate shared information and keeps dependencies explicit without manual curation.
+  </Accordion>
+  <Accordion title="Bidirectional traceability">
+    PDD maintains connections between prompt sections and generated code. The `pdd trace` command finds the corresponding line in a prompt file for a given code line, enabling precise debugging. The `pdd update` command propagates code learnings back to the prompt, keeping the two in sync.
+  </Accordion>
+  <Accordion title="Test-driven prompt fixing">
+    When a bug is found, the first step is writing a failing test — not patching the code. This follows the mold refinement workflow: add a wall (test), regenerate, confirm the wall holds. The `pdd bug` command automates this: it analyzes the bug and creates a failing test. `pdd fix` then resolves it. The test permanently prevents recurrence.
+  </Accordion>
+  <Accordion title="Hierarchical prompt organization">
+    Structure prompts from high-level architecture to detailed implementations. Large systems use a graph of prompt modules, each scoped to one file or concern, linked via minimal runnable examples that act as interfaces.
+  </Accordion>
+  <Accordion title="Interface extraction via example">
+    Each module has a minimal runnable example demonstrating intended use. This example is the interface consumed by dependent modules. Including only the example (rather than the full implementation) saves ~90% of tokens while providing the same contract information.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## PDD vs interactive patching tools
+
+Tools like Claude Code and Cursor excel at local, interactive edits. PDD is designed for a different purpose:
+
+| Dimension | PDD | Interactive tools (Claude Code, Cursor) |
+|---|---|---|
+| Source of truth | Prompt is primary and versioned | Code is primary; prompts are ephemeral |
+| Workflow | Batch-oriented, reproducible runs | Live chat loops; implicit context |
+| Scope | Scoped modules with clear interfaces | Local diffs; struggles as history grows |
+| Synchronization | Prompts updated after fixes; tests accumulate | Prompt history rarely persists; docs drift |
+| Context window | 100% allocated to generation task | 30–50% consumed by agent overhead |
+
+The context window difference matters for hard problems. Interactive agentic tools must dedicate tokens to system prompts, tool definitions, MCP configs, and chat history that grows unbounded. PDD's batch architecture keeps operational complexity outside the context window — every token serves the generation task.
+
+<Tip>
+Use PDD for new modules, refactors, and anything requiring long-term maintainability. Use interactive patching for trivial hotfixes, then run `pdd update` to keep the prompt synchronized.
+</Tip>
+
+---
+
+## Core doctrine summary
+
+The PDD doctrine distills to twelve principles:
+
+<AccordionGroup>
+  <Accordion title="Prompts as source of truth">
+    Versioned prompts define behavior and constraints. Code, examples, tests, infra, and docs are generated artifacts.
+  </Accordion>
+  <Accordion title="Regenerate, don't patch">
+    Change the prompt, then regenerate affected surfaces. Avoid local edits that drift intent from implementation.
+  </Accordion>
+  <Accordion title="Synchronization loop">
+    Always back-propagate implementation learnings to prompts. Keep prompts, code, examples, and tests in continuous sync.
+  </Accordion>
+  <Accordion title="Test accumulation">
+    Never discard passing tests after regeneration. Grow a regression net that preserves behavior as the system evolves.
+  </Accordion>
+  <Accordion title="Modular prompt graph">
+    Model systems as composable prompt modules linked via minimal usage examples that act as clear interfaces.
+  </Accordion>
+  <Accordion title="Intent first">
+    Capture goals (e.g., "Black Friday scale," "HIPAA"), not just resource settings. Generation maps intent to implementation.
+  </Accordion>
+  <Accordion title="Batch-first workflow">
+    Prefer deterministic, scriptable batch generation over interactive patching. Optimize for reproducibility and cost.
+  </Accordion>
+  <Accordion title="Conceptual compression">
+    Consolidate requirements, rationale, and constraints inside prompts to reduce scattered context across tickets and docs.
+  </Accordion>
+  <Accordion title="Progress over stasis">
+    Evolve prompts and regenerate even if code diffs are large. Preserve behavior with tests, not line-level inertia.
+  </Accordion>
+  <Accordion title="Market effects matter">
+    Few-shot examples and patterns compound. Treat examples as assets that improve quality and reduce cost over time.
+  </Accordion>
+  <Accordion title="Security and compliance built in">
+    Express compliance and threat models in prompts; verify via tests and infra policies on every regeneration.
+  </Accordion>
+  <Accordion title="Sharp knives, safe defaults">
+    Provide powerful generation flows with sensible conventions (naming, structure, tests) to prevent foot-guns.
+  </Accordion>
+</AccordionGroup>

@@ -1,0 +1,141 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "PDD (Prompt-Driven Development)",
+  "projectDescription": "A CLI toolkit that treats prompts as the primary source of truth, automatically generating, testing, and maintaining code from prompt files using AI models.",
+  "theme": "palm",
+  "primaryColor": "#4F46E5",
+  "lightColor": "#818CF8",
+  "darkColor": "#3730A3",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/philosophy",
+              "concepts/prompt-files",
+              "concepts/dev-unit",
+              "concepts/cloud-vs-local"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/issue-driven-development",
+              "guides/prompt-workflow",
+              "guides/writing-prompts",
+              "guides/configuration",
+              "guides/cost-tracking"
+            ]
+          },
+          {
+            "group": "Troubleshooting",
+            "pages": [
+              "troubleshooting/common-issues",
+              "troubleshooting/debugging"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Command Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "commands/overview"
+            ]
+          },
+          {
+            "group": "Core Commands",
+            "pages": [
+              "commands/sync",
+              "commands/generate",
+              "commands/example",
+              "commands/test",
+              "commands/fix",
+              "commands/verify",
+              "commands/crash"
+            ]
+          },
+          {
+            "group": "Agentic Commands",
+            "pages": [
+              "commands/change",
+              "commands/bug",
+              "commands/checkup",
+              "commands/connect"
+            ]
+          },
+          {
+            "group": "Prompt Management",
+            "pages": [
+              "commands/auto-deps",
+              "commands/update",
+              "commands/detect",
+              "commands/split",
+              "commands/preprocess",
+              "commands/conflicts",
+              "commands/trace"
+            ]
+          },
+          {
+            "group": "Utility Commands",
+            "pages": [
+              "commands/setup",
+              "commands/auth",
+              "commands/sessions"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Prompt-as-source-of-truth development paradigm",
+    "Full sync workflow: auto-deps → generate → example → crash → verify → test → fix → update",
+    "Agentic issue-driven development from GitHub issues",
+    "Web interface via `pdd connect` for visual interaction",
+    "Multi-provider LLM support via LiteLLM (OpenAI, Anthropic, Google, etc.)",
+    "Cloud mode with GitHub SSO authentication",
+    "Fingerprint-based change detection and incremental code generation",
+    "Parallel multi-module sync with dependency-aware scheduling",
+    "Cost tracking and budget controls for LLM usage",
+    "Parameterized prompt templates with variable substitution",
+    "User story validation against prompts"
+  ],
+  "publicApiSurface": [
+    "pdd sync <basename|github-issue-url>",
+    "pdd generate <prompt-file|github-issue-url>",
+    "pdd example <prompt-file>",
+    "pdd test <prompt-file|github-issue-url>",
+    "pdd fix <options>",
+    "pdd verify <prompt-file> <code-file>",
+    "pdd crash <prompt-file> <code-file> <example-file> <error-log>",
+    "pdd change <github-issue-url>",
+    "pdd bug <github-issue-url>",
+    "pdd checkup <github-issue-url>",
+    "pdd connect",
+    "pdd setup",
+    "pdd auto-deps <prompt-file>",
+    "pdd update <prompt-file> <code-file>",
+    "pdd detect <description>",
+    "pdd split <prompt-file>",
+    "pdd preprocess <prompt-file>",
+    "pdd conflicts <prompt-file-1> <prompt-file-2>",
+    "pdd trace <prompt-file> <code-file> <line-number>",
+    "pdd auth",
+    "pdd sessions",
+    "pdd report-core [core-file]"
+  ]
+}
